@@ -141,10 +141,12 @@ class MainWindow(QMainWindow):
         self.split = QSplitter(Qt.Orientation.Horizontal)
         self.split.setHandleWidth(1)
         self.split.addWidget(left)
-        # Right panel: the chat.
+        # Right panel: the chat. 5 px on the divider side mirrors the window's
+        # own 5 px border on the right and bottom, so the message box (8 px in,
+        # chat.py) sits 13 px from all three edges, as the left pages do.
         self.right = QWidget()
         right_lay = QVBoxLayout(self.right)
-        right_lay.setContentsMargins(0, 0, 0, 0)
+        right_lay.setContentsMargins(5, 0, 0, 0)
         right_lay.addWidget(self.chat, 1)
         self.split.addWidget(self.right)
         self.split.setStretchFactor(0, 0)       # extra width goes to the chat
