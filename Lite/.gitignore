@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# macOS
+.DS_Store
+
+# PRIVACY: ConsoleLite keeps its data OUTSIDE this folder
+# (~/Library/Application Support/ConsoleLite: data.json + the chat login in web/).
+# Belt and braces in case a copy ever lands here: no data, exports, backups,
+# browser profiles, logs or secrets get committed.
+*.json
+web/
+*.bak*
+*.log
+.env
+*.env
