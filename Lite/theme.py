@@ -6,6 +6,7 @@ accent (a button's text colour), never as a fill. Icon buttons are naked
 line-art glyphs: idle grey, bright on hover.
 """
 
+import sys
 from pathlib import Path
 
 T = {
@@ -101,6 +102,11 @@ ARROW = Path(__file__).resolve().parent / "assets" / "chevron_down.svg"
 def qss(px=12):
     px = int(px)
     out = _QSS.format(px=px, hint_px=max(9, px - 1), **T)
+    if sys.platform == "darwin":
+        # The Mac system face (Qt picks Arial first if it is not named), and
+        # 11 px boxes, which sit level with that face's text.
+        out = out.replace("font-family: Arial;", "font-family: '.AppleSystemUIFont';")
+        out = out.replace("width: 14px; height: 14px;", "width: 11px; height: 11px;")
     if ARROW.is_file():
         out += _COMBO.format(arrow=ARROW.as_posix(), **T)
     return out

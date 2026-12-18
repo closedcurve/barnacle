@@ -6,6 +6,9 @@ the Settings icon. Drag the bar to move the window; double-click it to fill
 the screen or go back. Edges still resize natively.
 """
 
+import ctypes
+import ctypes.util
+import sys
 from pathlib import Path
 
 from PySide6.QtCore import QPointF, Qt, QTimer
@@ -18,6 +21,49 @@ from theme import T
 APP_TITLE = "Barnacle ConsoleLite"
 ICON_PATH = Path(__file__).resolve().parent / "assets" / "barnacle_icon.png"
 DOCK_ICON_PATH = Path(__file__).resolve().parent / "assets" / "dock_icon.png"
+
+
+def round_corners(widget, radius=12.0):
+    """Mac only: native rounded window corners (a window with no title bar
+    paints square). Rounds the window's content layer, makes the window
+    see-through outside it, and lets the shadow follow the shape. Talks to
+    AppKit through ctypes, so no extra package is needed. Returns True when
+    it worked; any failure leaves square corners and nothing else."""
+    if sys.platform != "darwin":
+        return False
+    try:
+        objc = ctypes.cdll.LoadLibrary(ctypes.util.find_library("objc"))
+        ctypes.cdll.LoadLibrary(ctypes.util.find_library("AppKit"))
+        objc.objc_getClass.restype = ctypes.c_void_p
+        objc.objc_getClass.argtypes = [ctypes.c_char_p]
+        objc.sel_registerName.restype = ctypes.c_void_p
+        objc.sel_registerName.argtypes = [ctypes.c_char_p]
+        send = objc.objc_msgSend
+
+        def msg(obj, sel, *args, argtypes=(), restype=ctypes.c_void_p):
+            send.restype = restype
+            send.argtypes = [ctypes.c_void_p, ctypes.c_void_p] + list(argtypes)
+            return send(obj, objc.sel_registerName(sel), *args)
+
+        view = ctypes.c_void_p(int(widget.winId()))
+        win = msg(view, b"window")
+        if not win:
+            return False
+        cv = msg(win, b"contentView")
+        msg(cv, b"setWantsLayer:", True, argtypes=[ctypes.c_bool], restype=None)
+        layer = msg(cv, b"layer")
+        if not layer:
+            return False
+        msg(layer, b"setCornerRadius:", float(radius), argtypes=[ctypes.c_double], restype=None)
+        msg(layer, b"setMasksToBounds:", True, argtypes=[ctypes.c_bool], restype=None)
+        msg(win, b"setOpaque:", False, argtypes=[ctypes.c_bool], restype=None)
+        clear = msg(objc.objc_getClass(b"NSColor"), b"clearColor")
+        msg(win, b"setBackgroundColor:", clear, argtypes=[ctypes.c_void_p], restype=None)
+        msg(win, b"setHasShadow:", True, argtypes=[ctypes.c_bool], restype=None)
+        msg(win, b"invalidateShadow", restype=None)
+        return True
+    except Exception:   # noqa: BLE001 - corners are cosmetic
+        return False
 
 
 class TrafficLight(QPushButton):

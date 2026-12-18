@@ -113,16 +113,6 @@ class TabHead(QPushButton):
         super().mouseReleaseEvent(event)
 
 
-class TabRow(QWidget):
-    """The row the tab heads sit in. It draws the divider along its own bottom
-    pixel, so the active head's underline rides ON the divider."""
-
-    def paintEvent(self, _event):
-        p = QPainter(self)
-        p.fillRect(0, self.height() - 1, self.width(), 1, QColor(T["rule"]))
-        p.end()
-
-
 def ok_cancel(dialog):
     """Save / Cancel, right-aligned; Enter = Save."""
     row = QHBoxLayout()

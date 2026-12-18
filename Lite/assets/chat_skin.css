@@ -1,0 +1,97 @@
+/* chat_skin.css -- the Barnacle Console look for the chat panel.
+   Injected into every page the chat panel loads (chat.py). Edit and
+   reload the chat (Cmd+R) to see a change.
+
+   Console conventions: flat greys (#1A1A1A ground, #303030 fields,
+   #424242 buttons, #5A5A5A hover), 6 px corners, a thin white scroll bar,
+   no blue anywhere (links in the Console's violet), opaque bars, no blur.
+
+   The ChatGPT block works through ChatGPT's own dark-theme colour
+   variables (its class names are scrambled and change); if ChatGPT
+   renames them, the page simply falls back to its own look. */
+
+/* ---- every site: the scroll bar ---------------------------------------- */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #FFFFFF; border-radius: 5px;
+                            border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: #FFFFFF; }
+* { scrollbar-width: auto !important; scrollbar-color: auto !important; }
+
+/* ---- ChatGPT ------------------------------------------------------------- */
+html.cl-chatgpt, html.cl-chatgpt[data-theme="dark"], html.cl-chatgpt [data-theme="dark"] {
+  /* ground */
+  --app-color-background-surface: #1A1A1A !important;
+  --app-color-background-surface-under: #1A1A1A !important;
+  --color-background-panel: #1A1A1A !important;
+  /* raised surfaces: the composer, menus, cards */
+  --app-color-background-elevated-primary: #303030 !important;
+  --app-color-background-elevated-primary-opaque: #303030 !important;
+  --color-surface-elevated: #303030 !important;
+  --app-color-background-application-menu: #303030 !important;
+  --app-color-background-elevated-secondary: #3A3A3A !important;
+  --app-color-background-elevated-secondary-opaque: #3A3A3A !important;
+  --app-color-background-elevated-tertiary-opaque: #212121 !important;
+  --app-color-background-card: #212121 !important;
+  --app-color-background-editor-opaque: #212121 !important;
+  --color-background-user-message: #303030 !important;
+  --color-background-composer-action-bar: #303030 !important;
+  /* buttons */
+  --app-color-background-button-primary: #E0E0E0 !important;
+  --app-color-background-button-primary-inactive: #E0E0E0 !important;
+  --app-color-background-button-primary-hover: #F0F0F0 !important;
+  --color-background-accent-solid: #E0E0E0 !important;
+  --app-color-background-button-secondary: #424242 !important;
+  --app-color-background-button-secondary-hover: #5A5A5A !important;
+  --app-color-background-button-secondary-active: #6A6A6A !important;
+  --app-color-background-button-tertiary-hover: #2E2E2E !important;
+  --app-color-background-control: #303030 !important;
+  --color-background-control-opaque: #303030 !important;
+  --color-background-accent-soft-alpha: #303030 !important;
+  --color-background-mode-toggle-track: #1A1A1A !important;
+  --color-background-mode-toggle-selected: #4A4A4A !important;
+  /* lines */
+  --app-color-border-light: #3A3A3A !important;
+  --app-color-border: #3A3A3A !important;
+  --app-color-border-heavy: #5A5A5A !important;
+  --app-color-border-focus: #5A5A5A !important;
+  --color-border-button-outline: #3A3A3A !important;
+  /* no blue: accents become Console greys / violet */
+  --color-accent: #C8C8C8 !important;
+  --color-ring-accent: #5A5A5A !important;
+  --app-color-background-accent: #4A4A4A !important;
+  --app-color-background-accent-hover: #5A5A5A !important;
+  --app-color-background-accent-active: #6A6A6A !important;
+  --color-text-accent: #BA68C8 !important;
+  --color-text-accent-hover: #BA68C8 !important;
+  --app-color-text-accent: #BA68C8 !important;
+  --app-color-icon-accent: #BA68C8 !important;
+  --color-background-text-selection: rgba(90, 90, 90, 0.6) !important;
+}
+html.cl-chatgpt, html.cl-chatgpt body, html.cl-chatgpt main {
+  background-color: #1A1A1A !important;
+}
+/* the message box: Console field grey, 6 px corners. chat.py tags the
+   rounded box around the message field with .cl-composer. */
+html.cl-chatgpt .cl-composer {
+  background-color: #303030 !important;
+  border-radius: 6px !important;
+  box-shadow: none !important;
+}
+/* the thread's scroll bar stops above the message box (chat.py sets
+   --cl-dock-h to the box's height) */
+html.cl-chatgpt .cl-scroller::-webkit-scrollbar-track {
+  margin-bottom: var(--cl-dock-h, 0px);
+}
+/* opaque bars, no blur */
+html.cl-chatgpt header, html.cl-chatgpt #page-header {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+/* answers: the Console's emphasis colours */
+html.cl-chatgpt .markdown strong, html.cl-chatgpt .markdown b { color: #E0E0E0 !important; }
+html.cl-chatgpt .markdown a { color: #BA68C8 !important; }
+html.cl-chatgpt .markdown :not(pre) > code { color: #C8C8C8 !important; }
+html.cl-chatgpt .markdown blockquote, html.cl-chatgpt .markdown blockquote p {
+  color: #E0A030 !important; border-left-color: #E0A030 !important; font-style: normal !important;
+}

@@ -8,15 +8,91 @@ so ChatGPT, Claude, Gemini and most other chat sites work.
 """
 
 import json
+from pathlib import Path
 
 from PySide6.QtCore import QUrl
-from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile
+from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile, QWebEngineScript
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication
 
 from store import DATA_DIR
 
 DEFAULT_URL = "https://chatgpt.com/"
+SKIN_CSS = Path(__file__).resolve().parent / "assets" / "chat_skin.css"
+
+# Puts chat_skin.css on every page, marks the site on <html> (html.cl-chatgpt)
+# so site-specific rules apply only there, and tags the message box
+# (.cl-composer): the rounded box around the message field.
+SKIN_JS = r"""
+(function(css){
+  function site(){
+    var h = location.hostname, el = document.documentElement;
+    if (!el) return;
+    if (/(^|\.)chatgpt\.com$/.test(h)) el.classList.add('cl-chatgpt');
+  }
+  function style(){
+    if (!document.documentElement || document.getElementById('cl-skin')) return;
+    var s = document.createElement('style');
+    s.id = 'cl-skin';
+    s.textContent = css;
+    (document.head || document.documentElement).appendChild(s);
+  }
+  function composer(){
+    var ed = document.querySelector('.ProseMirror, #prompt-textarea, div[contenteditable="true"]');
+    if (!ed || ed.closest('.cl-composer')) return;
+    for (var n = ed.parentElement, i = 0; n && i < 12; n = n.parentElement, i++) {
+      if (parseFloat(getComputedStyle(n).borderTopLeftRadius) >= 12) {
+        n.classList.add('cl-composer');
+        if (window.ResizeObserver) new ResizeObserver(fit).observe(n);
+        return;
+      }
+    }
+  }
+  // The message box: 8 px from the panel's left, right and bottom edges,
+  // the inset the Console's own pages use. ChatGPT pads it wider (and
+  // unevenly: the thread's scroller keeps a strip free on the right for the
+  // scroll bar), so pull its edges out, trim the padding under it, and stop
+  // the scroll bar above it (.cl-scroller, --cl-dock-h in chat_skin.css).
+  var INSET = 8;
+  function fit(){
+    var c = document.querySelector('.cl-composer');
+    if (!c) return;
+    var sc = c.parentElement;
+    while (sc && !(sc.offsetWidth - sc.clientWidth > 4 &&
+                   /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+    if (!sc) return;
+    sc.classList.add('cl-scroller');
+    var pad = document.querySelector('.cl-dockpad');
+    if (pad) pad.style.removeProperty('padding-bottom');
+    c.style.removeProperty('margin-left');
+    c.style.removeProperty('margin-right');
+    var r = c.getBoundingClientRect(), s = sc.getBoundingClientRect();
+    var L = r.left - s.left, R = s.right - r.right, B = s.bottom - r.bottom;
+    // Only the narrow layout; a wide window centres the box in a column.
+    if (L > INSET && L < 40) c.style.setProperty('margin-left', (INSET - L) + 'px', 'important');
+    if (R > INSET && R < 50) c.style.setProperty('margin-right', (INSET - R) + 'px', 'important');
+    if (B > INSET && B < 60) {
+      for (var n = c.parentElement; n && n !== sc; n = n.parentElement) {
+        var pb = parseFloat(getComputedStyle(n).paddingBottom);
+        if (pb > 0) {
+          n.classList.add('cl-dockpad');
+          n.style.setProperty('padding-bottom', Math.max(0, pb - (B - INSET)) + 'px', 'important');
+          break;
+        }
+      }
+    }
+    r = c.getBoundingClientRect();
+    sc.style.setProperty('--cl-dock-h', Math.max(0, Math.round(s.bottom - r.top + INSET)) + 'px');
+  }
+  function all(){ site(); style(); composer(); fit(); }
+  all();
+  window.addEventListener('resize', fit);
+  document.addEventListener('DOMContentLoaded', all);
+  var t = null;
+  new MutationObserver(function(){ if (!t) t = setTimeout(function(){ t = null; all(); }, 300); })
+    .observe(document, {childList: true, subtree: true});
+})(%s)
+"""
 
 # A normal desktop Chrome identity: some sign-in pages refuse "embedded" browsers.
 USER_AGENT = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
@@ -68,8 +144,21 @@ class ChatPanel(QWebEngineView):
         self.profile.setPersistentCookiesPolicy(
             QWebEngineProfile.PersistentCookiesPolicy.ForcePersistentCookies)
         self.profile.setHttpUserAgent(USER_AGENT)
+        self.add_skin()
         self.setPage(QWebEnginePage(self.profile, self))
         self.home()
+
+    def add_skin(self):
+        """The Console look for the chat page (assets/chat_skin.css)."""
+        if not SKIN_CSS.is_file():
+            return
+        script = QWebEngineScript()
+        script.setName("consolelite-skin")
+        script.setSourceCode(SKIN_JS % json.dumps(SKIN_CSS.read_text(encoding="utf-8")))
+        script.setInjectionPoint(QWebEngineScript.InjectionPoint.DocumentCreation)
+        script.setWorldId(QWebEngineScript.ScriptWorldId.ApplicationWorld)
+        script.setRunsOnSubFrames(False)
+        self.profile.scripts().insert(script)
 
     def home(self):
         url = self.store.get("chat_url", DEFAULT_URL) if self.store is not None else DEFAULT_URL

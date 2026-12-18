@@ -81,7 +81,7 @@ feature, e.g. "add a Notes tab with one big text box that saves automatically".
 | `store.py` | loads and saves `data.json` (safe writes) |
 | `theme.py` | the colours and the stylesheet |
 | `chrome.py` | the title bar (window dots, title, Settings icon) |
-| `assets/` | the mark, the Dock icon, the drop-down arrow |
+| `assets/` | the mark, the Dock icon, the drop-down arrow, `chat_skin.css` (the chat page's Console look) |
 | `tabs/` | one file per tab, plus `common.py` (buttons, edit dialog) |
 | `run.sh` | first-run setup, then start |
 

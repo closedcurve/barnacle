@@ -26,10 +26,10 @@ from PySide6.QtGui import QAction, QIcon, QKeySequence
 from PySide6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QMainWindow,
                                QMessageBox, QSplitter, QStackedWidget, QVBoxLayout, QWidget)
 
-from chrome import APP_TITLE, DOCK_ICON_PATH, TitleBar
+from chrome import APP_TITLE, DOCK_ICON_PATH, TitleBar, round_corners
 
 from store import DATA_DIR, Store
-from tabs.common import TabHead, TabRow, install_tooltip_dash
+from tabs.common import TabHead, install_tooltip_dash
 from tabs.macros_tab import MacrosTab
 from tabs.prompts_tab import PromptsTab
 from tabs.settings_tab import SettingsTab
@@ -87,9 +87,10 @@ class MainWindow(QMainWindow):
 
         # Left panel: a row of tab heads, a rule, then the pages.
         self.pages = QStackedWidget()
-        self.pages.setContentsMargins(8, 0, 0, 0)
+        self.pages.setContentsMargins(8, 0, 8, 0)     # even left / right
         self.heads = []
-        tab_row = TabRow()
+        tab_row = QWidget()
+        self.tab_row = tab_row
         heads_row = QHBoxLayout(tab_row)
         heads_row.setContentsMargins(8, 0, 8, 0)
         heads_row.setSpacing(0)
@@ -104,15 +105,32 @@ class MainWindow(QMainWindow):
             if hasattr(page, "open_settings"):
                 head.rightClicked.connect(page.open_settings)
                 head.setToolTip("Tab -- right-click: %s tab settings" % title)
-            heads_row.addWidget(head)
             self.heads.append((i, head))
+        # EQUAL COLUMNS, like the Console: every head sits centred in a column
+        # as wide as the widest head (+ a little air); the underline spans
+        # the head itself.
+        self.columns = []
+        for _i, head in self.heads:
+            col = QWidget()
+            cl = QHBoxLayout(col)
+            cl.setContentsMargins(0, 0, 0, 0)
+            cl.addStretch(1)
+            cl.addWidget(head)
+            cl.addStretch(1)
+            heads_row.addWidget(col)
+            self.columns.append(col)
         heads_row.addStretch(1)
+        self.size_columns()
         left = QWidget()
         left_lay = QVBoxLayout(left)
-        left_lay.setContentsMargins(0, 0, 0, 0)
-        left_lay.setSpacing(0)
+        left_lay.setContentsMargins(0, 8, 0, 8)
+        left_lay.setSpacing(6)
         left_lay.addWidget(tab_row)
-        left_lay.addSpacing(4)
+        rule = QWidget()                              # the divider UNDER the tabs
+        rule.setFixedHeight(1)
+        rule.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        rule.setStyleSheet("background:#3A3A3A; border:none;")
+        left_lay.addWidget(rule)
         left_lay.addWidget(self.pages, 1)
 
         settings = self.tab(SettingsTab)
@@ -123,25 +141,46 @@ class MainWindow(QMainWindow):
         self.split = QSplitter(Qt.Orientation.Horizontal)
         self.split.setHandleWidth(1)
         self.split.addWidget(left)
-        self.split.addWidget(self.chat)
+        # Right panel: the chat.
+        self.right = QWidget()
+        right_lay = QVBoxLayout(self.right)
+        right_lay.setContentsMargins(0, 0, 0, 0)
+        right_lay.addWidget(self.chat, 1)
+        self.split.addWidget(self.right)
         self.split.setStretchFactor(0, 0)       # extra width goes to the chat
         self.split.setStretchFactor(1, 1)
         self.split.setObjectName("split")
 
         body = QWidget()
         body_lay = QVBoxLayout(body)
-        body_lay.setContentsMargins(0, 0, 0, 0)
+        body_lay.setContentsMargins(5, 3, 5, 5)     # the Console's window inset
         body_lay.setSpacing(0)
         body_lay.addWidget(self.titlebar)
+        top_rule = QWidget()                         # hairline under the title bar
+        top_rule.setFixedHeight(1)
+        top_rule.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        top_rule.setStyleSheet("background:#3A3A3A; border:none;")
+        body_lay.addWidget(top_rule)
         body_lay.addWidget(self.split, 1)
         self.setCentralWidget(body)
 
         self.last_page = 0
         self.select(min(int(store.get("last_tab", 0)), len(TABS) - 1))
         self.apply_size(center=True)
-        self.chat.setVisible(bool(store.get("chat_visible", True)))
+        self.right.setVisible(bool(store.get("chat_visible", True)))
         self.apply_on_top()
         self.build_menus()
+
+    def size_columns(self):
+        """Equal tab columns and one row height."""
+        heads = [h for _i, h in self.heads]
+        colw = max(h.sizeHint().width() for h in heads) + 4
+        for col in self.columns:
+            col.setFixedWidth(colw)
+        self.row_h = max(h.sizeHint().height() for h in heads)
+        self.tab_row.setFixedHeight(self.row_h)
+        for h in heads:
+            h.setFixedHeight(self.row_h)
 
     def note(self, text, ms=2500):
         """A short confirmation on the title bar ("Copied")."""
@@ -217,11 +256,12 @@ class MainWindow(QMainWindow):
         elif key == "chat_url":
             self.chat.home()
         elif key == "chat_visible":
-            self.chat.setVisible(bool(self.store.get("chat_visible", True)))
+            self.right.setVisible(bool(self.store.get("chat_visible", True)))
         elif key == "font_px":
             QApplication.instance().setStyleSheet(qss(self.store.get("font_px", 12)))
             for cls in (PromptsTab, MacrosTab):
                 self.tab(cls).rebuild()
+            QTimer.singleShot(0, self.size_columns)
         elif key == "on_top":
             self.apply_on_top()
 
@@ -232,9 +272,10 @@ class MainWindow(QMainWindow):
                                     else Qt.WindowType.Widget)
             self.setWindowFlags(flags)
             self.show()
+            round_corners(self, 12.0)
 
     def toggle_chat(self):
-        self.store.set("chat_visible", not self.chat.isVisible())
+        self.store.set("chat_visible", not self.right.isVisible())
         self.setting_changed("chat_visible")
 
     def apply_size(self, center=False):
@@ -323,6 +364,8 @@ def main():
         store.save()
     app.setStyleSheet(qss(store.get("font_px", 12)))
     win = MainWindow(store)
+    win.create()
+    round_corners(win, 12.0)        # Mac: rounded corners like the Console
     win.show()
     sys.exit(app.exec())
 
